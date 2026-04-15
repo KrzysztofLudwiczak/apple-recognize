@@ -23,5 +23,6 @@ def first_model(class_number : int) -> tf.keras.Model:
     )
     return model
 
-def main()
+def main():
+    
 
