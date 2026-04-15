@@ -1,16 +1,27 @@
-# This is a sample Python script.
+import tensorflow as tf
 
-# Press Ctrl+F5 to execute it or replace it with your code.
-# Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
+IMG_SIZE = (64,64)
+BATCH_SIZE = 64
+EPOCHS = 3
 
+def first_model(class_number : int) -> tf.keras.Model:
+    model = tf.keras.Sequential([
+        tf.keras.layers.Rescaling(1.0 / 255, input_shape=(IMG_SIZE[0], IMG_SIZE[1], 3)),
+        tf.keras.layers.Conv2D(16, 3, activation="relu"),
+        tf.keras.layers.MaxPooling2D(),
+        tf.keras.layers.Conv2D(32, 3, activation="relu"),
+        tf.keras.layers.MaxPooling2D(),
+        tf.keras.layers.Conv2D(64, 3, activation="relu"),
+        tf.keras.layers.MaxPooling2D(),
+        tf.keras.layers.Flatten(),
+        tf.keras.layers.Dense(128, activation="relu"),
+        tf.keras.layers.Dense(class_number, activation="softmax")
 
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press F9 to toggle the breakpoint.
+    ])
 
+    model.compile(optimizer="adam", loss="categorical_crossentropy", metrics=["accuracy"]
+    )
+    return model
 
-# Press the green button in the gutter to run the script.
-if __name__ == '__main__':
-    print_hi('PyCharm')
+def main()
 
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
