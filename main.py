@@ -1,29 +1,62 @@
 import tensorflow as tf
 import numpy as np
+import os
+import shutil
+import json
 from tensorflow.keras.utils import load_img, img_to_array
 
-
-IMG_SIZE = (64,64)
+IMG_SIZE = (128,128)
 BATCH_SIZE = 64
-EPOCHS = 3
+EPOCHS = 40
 
-def first_model(class_number : int) -> tf.keras.Model:
-    model = tf.keras.Sequential([
-        tf.keras.layers.Rescaling(1.0 / 255, input_shape=(IMG_SIZE[0], IMG_SIZE[1], 3)),
-        tf.keras.layers.Conv2D(16, 3, activation="relu"),
-        tf.keras.layers.MaxPooling2D(),
-        tf.keras.layers.Conv2D(32, 3, activation="relu"),
-        tf.keras.layers.MaxPooling2D(),
-        tf.keras.layers.Conv2D(64, 3, activation="relu"),
-        tf.keras.layers.MaxPooling2D(),
-        tf.keras.layers.Flatten(),
-        tf.keras.layers.Dense(128, activation="relu"),
-        tf.keras.layers.Dense(class_number, activation="softmax")
+MODEL_DIR = "saved_model"
+MODEL_PATH = os.path.join(MODEL_DIR, "dl_model.keras")
+HISTORY_PATH = os.path.join(MODEL_DIR, "training_history.json")
 
+def clear_saved_data():
+    if os.path.exists(MODEL_DIR):
+        shutil.rmtree(MODEL_DIR)
+        print("Old saved model data removed.")
+    else:
+        print("No saved data to remove.")
+
+
+def first_model(class_number: int) -> tf.keras.Model:
+    data_augmentation = tf.keras.Sequential([
+        tf.keras.layers.RandomFlip("horizontal"),
+        tf.keras.layers.RandomRotation(0.05),
+        tf.keras.layers.RandomZoom(0.05),
     ])
 
-    model.compile(optimizer="adam",loss="sparse_categorical_crossentropy", metrics=["accuracy"]
+    model = tf.keras.Sequential([
+        tf.keras.layers.Input(shape=(IMG_SIZE[0], IMG_SIZE[1], 3)),
+
+        data_augmentation,
+        tf.keras.layers.Rescaling(1.0 / 255),
+
+        tf.keras.layers.Conv2D(32, 3, activation="relu"),
+        tf.keras.layers.MaxPooling2D(),
+
+        tf.keras.layers.Conv2D(64, 3, activation="relu"),
+        tf.keras.layers.MaxPooling2D(),
+
+        tf.keras.layers.Conv2D(128, 3, activation="relu"),
+        tf.keras.layers.MaxPooling2D(),
+
+        tf.keras.layers.Flatten(),
+
+        tf.keras.layers.Dense(256, activation="relu"),
+        tf.keras.layers.Dropout(0.4),
+
+        tf.keras.layers.Dense(class_number, activation="softmax")
+    ])
+
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=0.0005),
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"]
     )
+
     return model
 
 
@@ -50,18 +83,54 @@ def predict_single_image(model, class_names, image_path):
 
     print("Predicted class:", predicted_class)
 
+def save_training_history(history):
+    with open(HISTORY_PATH, "w", encoding="utf-8") as f:
+        json.dump(history.history, f)
 
+    print("History saved")
 
 
 def main():
-        train_ds, val_ds = load_data()
-        class_name = train_ds.class_names
-        print(class_name)
+    # clear_saved_data()
 
-        model = first_model(len(class_name))
+    train_ds, val_ds = load_data()
 
-        model.fit(train_ds,validation_data=val_ds, epochs=EPOCHS)
+    class_names = train_ds.class_names
+    print(class_names)
+
+    model = first_model(len(class_names))
+
+    callbacks = [
+        tf.keras.callbacks.EarlyStopping(
+            monitor="val_accuracy",
+            patience=6,
+            restore_best_weights=True
+        ),
+        tf.keras.callbacks.ReduceLROnPlateau(
+            monitor="val_loss",
+            factor=0.5,
+            patience=2,
+            min_lr=0.00001
+        )
+    ]
+
+    history = model.fit(
+        train_ds,
+        validation_data=val_ds,
+        epochs=EPOCHS,
+        callbacks=callbacks
+    )
+
+    test_loss, test_acc = model.evaluate(val_ds)
+    print("\nValidation accuracy:", test_acc)
+
+    os.makedirs(MODEL_DIR, exist_ok=True)
+
+    model.save(MODEL_PATH)
+    print("Model saved:", MODEL_PATH)
+
+    save_training_history(history)
 
 
-        test_loss, test_acc = model.evaluate(val_ds)
-        print("\nTest accuracy:", test_acc)
+if __name__ == "__main__":
+    main()
