@@ -7,11 +7,12 @@ from tensorflow.keras.utils import load_img, img_to_array
 
 IMG_SIZE = (128,128)
 BATCH_SIZE = 64
-EPOCHS = 40
+EPOCHS = 70
 
 MODEL_DIR = "saved_model"
 MODEL_PATH = os.path.join(MODEL_DIR, "dl_model.keras")
 HISTORY_PATH = os.path.join(MODEL_DIR, "training_history.json")
+BEST_MODEL_PATH = os.path.join(MODEL_DIR, "best_dl_model.keras")
 
 def clear_saved_data():
     if os.path.exists(MODEL_DIR):
@@ -20,8 +21,15 @@ def clear_saved_data():
     else:
         print("No saved data to remove.")
 
-
+# zapytaś czy możemy uzywać .MobileNetV2def
 def first_model(class_number: int) -> tf.keras.Model:
+    base_model = tf.keras.applications.MobileNetV2(
+        input_shape=(IMG_SIZE[0], IMG_SIZE[1], 3),
+        include_top=False,
+        weights="imagenet"
+    )
+
+    base_model.trainable = False
     data_augmentation = tf.keras.Sequential([
         tf.keras.layers.RandomFlip("horizontal"),
         tf.keras.layers.RandomRotation(0.05),
@@ -30,24 +38,13 @@ def first_model(class_number: int) -> tf.keras.Model:
 
     model = tf.keras.Sequential([
         tf.keras.layers.Input(shape=(IMG_SIZE[0], IMG_SIZE[1], 3)),
-
         data_augmentation,
-        tf.keras.layers.Rescaling(1.0 / 255),
-
-        tf.keras.layers.Conv2D(32, 3, activation="relu"),
-        tf.keras.layers.MaxPooling2D(),
-
-        tf.keras.layers.Conv2D(64, 3, activation="relu"),
-        tf.keras.layers.MaxPooling2D(),
-
-        tf.keras.layers.Conv2D(128, 3, activation="relu"),
-        tf.keras.layers.MaxPooling2D(),
-
-        tf.keras.layers.Flatten(),
-
+        tf.keras.layers.Rescaling(1.0 / 127.5, offset=-1),
+        base_model,
+        tf.keras.layers.GlobalAveragePooling2D(),
+        tf.keras.layers.Dropout(0.3),
         tf.keras.layers.Dense(256, activation="relu"),
-        tf.keras.layers.Dropout(0.4),
-
+        tf.keras.layers.Dropout(0.3),
         tf.keras.layers.Dense(class_number, activation="softmax")
     ])
 
@@ -58,7 +55,6 @@ def first_model(class_number: int) -> tf.keras.Model:
     )
 
     return model
-
 
 def load_data():
     train_ds = tf.keras.utils.image_dataset_from_directory("dataset/train",
@@ -99,18 +95,28 @@ def main():
     print(class_names)
 
     model = first_model(len(class_names))
-
+    os.makedirs(MODEL_DIR, exist_ok=True)
     callbacks = [
         tf.keras.callbacks.EarlyStopping(
             monitor="val_accuracy",
-            patience=6,
-            restore_best_weights=True
+            patience=20,
+            restore_best_weights=True,
+            min_delta=0.001
         ),
+
         tf.keras.callbacks.ReduceLROnPlateau(
             monitor="val_loss",
             factor=0.5,
-            patience=2,
+            patience=8,
             min_lr=0.00001
+        ),
+
+        tf.keras.callbacks.ModelCheckpoint(
+            filepath=BEST_MODEL_PATH,
+            monitor="val_accuracy",
+            save_best_only=True,
+            mode="max",
+            verbose=1
         )
     ]
 
@@ -126,8 +132,7 @@ def main():
 
     os.makedirs(MODEL_DIR, exist_ok=True)
 
-    model.save(MODEL_PATH)
-    print("Model saved:", MODEL_PATH)
+
 
     save_training_history(history)
 
