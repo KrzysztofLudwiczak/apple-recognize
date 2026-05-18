@@ -5,11 +5,12 @@ from PIL import Image, ImageTk
 import tensorflow as tf
 import numpy as np
 from tensorflow.keras.utils import load_img, img_to_array
+from matplotlib.figure import Figure
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
+IMG_SIZE = (128, 128)
 
-IMG_SIZE = (64, 64)
-
-DL_MODEL_PATH = "saved_model/dl_model.keras"
+DL_MODEL_PATH = "saved_model/best_dl_model.keras"
 CLASS_NAMES_PATH = "dataset/classname.txt"
 
 
@@ -24,14 +25,37 @@ def predict_dl(image_path):
     img_array = img_to_array(img)
     img_array = np.expand_dims(img_array, axis=0)
 
-    prediction = dl_model.predict(img_array)
+    prediction = dl_model.predict(img_array)[0]
 
     predicted_index = np.argmax(prediction)
     predicted_class = class_names[predicted_index]
 
     print("Predicted fruit:", predicted_class)
-    return predicted_class
+    return predicted_class, prediction
 
+def update_chart(prediction):
+    global chart_canvas
+
+    top_indexes = np.argsort(prediction)[-5:][::-1]
+    top_classes = [class_names[i] for i in top_indexes]
+    top_values = [prediction[i] * 100 for i in top_indexes]
+
+    fig = Figure(figsize=(10, 8), dpi=120)
+    ax = fig.add_subplot(111)
+
+    ax.bar(top_classes, top_values)
+    ax.set_ylabel("Confidence (%)")
+    ax.set_title("Top 5 predictions")
+    ax.set_ylim(0, 100)
+
+    ax.tick_params(axis='x', rotation=30)
+
+    if chart_canvas is not None:
+        chart_canvas.get_tk_widget().destroy()
+
+    chart_canvas = FigureCanvasTkAgg(fig, master=root)
+    chart_canvas.draw()
+    chart_canvas.get_tk_widget().pack(pady=10)
 
 def choose_image():
     file_path = filedialog.askopenfilename(
@@ -52,9 +76,10 @@ def choose_image():
     image_label.config(image=image_tk)
     image_label.image = image_tk
 
-    dl_result = predict_dl(file_path)
+    dl_result, prediction = predict_dl(file_path)
 
     dl_result_label.config(text=f"DL model: {dl_result}")
+    update_chart(prediction)
 
 
 root = tk.Tk()
@@ -72,5 +97,5 @@ image_label.pack(pady=10)
 
 dl_result_label = tk.Label(root, text="DL model: -", font=("Arial", 14))
 dl_result_label.pack(pady=10)
-
+chart_canvas = None
 root.mainloop()

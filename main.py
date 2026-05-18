@@ -7,7 +7,7 @@ from tensorflow.keras.utils import load_img, img_to_array
 
 IMG_SIZE = (128,128)
 BATCH_SIZE = 64
-EPOCHS = 70
+EPOCHS = 20
 
 MODEL_DIR = "saved_model"
 MODEL_PATH = os.path.join(MODEL_DIR, "dl_model.keras")
@@ -90,7 +90,11 @@ def main():
     # clear_saved_data()
 
     train_ds, val_ds = load_data()
+    class_names = train_ds.class_names
 
+    with open("dataset/classname.txt", "w", encoding="utf-8") as f:
+        for name in class_names:
+            f.write(name + "\n")
     class_names = train_ds.class_names
     print(class_names)
 
