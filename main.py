@@ -7,7 +7,7 @@ from tensorflow.keras.utils import load_img, img_to_array
 
 IMG_SIZE = (128,128)
 BATCH_SIZE = 64
-EPOCHS = 20
+EPOCHS = 60
 
 MODEL_DIR = "saved_model"
 MODEL_PATH = os.path.join(MODEL_DIR, "dl_model.keras")
@@ -21,7 +21,6 @@ def clear_saved_data():
     else:
         print("No saved data to remove.")
 
-# zapytaś czy możemy uzywać .MobileNetV2def
 def first_model(class_number: int) -> tf.keras.Model:
     base_model = tf.keras.applications.MobileNetV2(
         input_shape=(IMG_SIZE[0], IMG_SIZE[1], 3),
@@ -81,7 +80,7 @@ def predict_single_image(model, class_names, image_path):
 
 def save_training_history(history):
     with open(HISTORY_PATH, "w", encoding="utf-8") as f:
-        json.dump(history.history, f)
+        json.dump(history.history, f, indent=4)
 
     print("History saved")
 
